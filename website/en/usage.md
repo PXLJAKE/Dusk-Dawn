@@ -44,6 +44,12 @@ As many alarm times as you like, with:
 - duration and volume
 - sunrise on the lights before it
 
+### When the alarm rings
+
+- **Popup in Home Assistant:** a window with **Stop alarm** and **Snooze** appears on every page of Home Assistant, also in the phone app, whatever is open. After an update, reload the page or restart the app once.
+- **Notification on the phone:** under **Automation → When the alarm rings**, tap the phones that have the Home Assistant app. They get a notification with the buttons **Snooze** and **Stop alarm**. On an iPhone it arrives as "time sensitive", on Android with high priority. When the alarm ends, the notification disappears.
+- **Snooze** silences the alarm for 9 minutes, then it rings again. **Stop alarm** also ends a snooze.
+
 ## Automation
 
 The automation starts the chosen evening scene (default "Good night") within a time window. Two modes:

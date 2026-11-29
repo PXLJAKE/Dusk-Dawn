@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import CONF_LIGHTS, CONF_PRESENCE, CONF_SPEAKERS, DOMAIN, SIGNAL_STATE
-from .runtime import SpotError
+from .runtime import SNOOZE_MIN, SpotError
 from .samples import DecodeError
 from .uploads import get_library, refresh_engines
 
@@ -27,6 +27,7 @@ ACTIONS = (
     "play", "stop", "toggle", "set_level", "set_volume", "apply_preset", "save_preset", "delete_preset",
     "set_timer", "good_night", "light", "set_alarm", "delete_alarm", "ring", "stop_alarm", "preview_tone",
     "set_auto", "activate_scene", "update_preset", "reorder_presets", "restore_presets",
+    "snooze",
 )
 
 
@@ -34,6 +35,7 @@ ACTIONS = (
 def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_spots)
     websocket_api.async_register_command(hass, ws_subscribe)
+    websocket_api.async_register_command(hass, ws_alarm_popup)
     websocket_api.async_register_command(hass, ws_command)
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_entities)
@@ -98,6 +100,32 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
                                                                      "state": rt.snapshot()}))
 
 
+@websocket_api.websocket_command({vol.Required("type"): "dusk_dawn/alarm_popup"})
+@callback
+def ws_alarm_popup(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """For alarm-popup.js: send ``{ringing: [...]}`` whenever the list of ringing spots changes."""
+    msg_id = msg["id"]
+    last: list[Any] = [None]
+
+    def _ringing() -> list[dict[str, Any]]:
+        return [
+            {"entry_id": rt.entry_id, "name": rt.name, "snooze_min": SNOOZE_MIN}
+            for rt in _spots(hass)
+            if rt.state["alarm_ringing"] and rt.state["auto"].get("alarm_popup", True)
+        ]
+
+    @callback
+    def _changed(_entry_id: str | None = None) -> None:
+        ringing = _ringing()
+        if ringing != last[0]:
+            last[0] = ringing
+            connection.send_message(websocket_api.event_message(msg_id, {"ringing": ringing}))
+
+    connection.subscriptions[msg_id] = async_dispatcher_connect(hass, SIGNAL_STATE, _changed)
+    connection.send_result(msg_id)
+    _changed()
+
+
 def _opt_int(value: Any) -> int | None:
     return None if value is None else int(value)
 
@@ -149,6 +177,8 @@ async def _dispatch(rt: SpotRuntime, action: str, msg: dict[str, Any]) -> None:
         await rt.async_ring(msg.get("tone"), msg.get("duration"))
     elif action == "stop_alarm":
         await rt.async_stop_alarm()
+    elif action == "snooze":
+        await rt.async_snooze(msg.get("minutes"))
     elif action == "preview_tone":
         await rt.async_preview_tone(msg["tone"])
     elif action == "set_auto":

@@ -155,6 +155,10 @@ const STR = {
     no_alarms: "Noch kein Wecker. Lege einen an, um sanft mit Licht und Klang geweckt zu werden.",
     test_ring: "Probeklingeln", min_long: "{m} min", alarm_saved: "Wecker gespeichert", alarm_deleted: "Wecker gelöscht",
     ringing: "Wecker klingelt", ringing_since: "Guten Morgen! Zeit aufzustehen.", stop_alarm: "Wecker stoppen",
+    snooze: "Schlummern", snoozing: "Schlummert", snoozing_until: "Klingelt wieder um {t}.",
+    notify_title: "Wenn der Wecker klingelt", popup: "Popup in Home Assistant", popup_desc: "Zeigt auf jeder Seite von Home Assistant ein Fenster mit Schlummern und Wecker aus, auch in der Handy-App.",
+    notify_phones: "Benachrichtigung aufs Handy", notify_desc: "Diese Geräte bekommen eine Mitteilung mit den Tasten Schlummern und Wecker aus.",
+    notify_none: "Keine Handys gefunden. Installiere die Home Assistant App auf dem Handy und melde dich an, dann erscheint es hier.",
     presence_title: "Anwesenheit", presence_start: "Klang automatisch starten",
     presence_start_desc: "Wenn {s} jemanden erkennt – nur im Zeitfenster.", from: "Von", to: "Bis",
     presence_stop: "Stoppen, wenn niemand mehr da ist", presence_stop_after: "nach {m} min", never: "nie",
@@ -222,6 +226,10 @@ const STR = {
     no_alarms: "No alarm yet. Add one to wake up gently with light and sound.",
     test_ring: "Test ring", min_long: "{m} min", alarm_saved: "Alarm saved", alarm_deleted: "Alarm deleted",
     ringing: "Alarm ringing", ringing_since: "Good morning! Time to get up.", stop_alarm: "Stop alarm",
+    snooze: "Snooze", snoozing: "Snoozing", snoozing_until: "Rings again at {t}.",
+    notify_title: "When the alarm rings", popup: "Popup in Home Assistant", popup_desc: "Shows a window with snooze and stop on every page of Home Assistant, also in the phone app.",
+    notify_phones: "Notification on the phone", notify_desc: "These devices get a notification with the buttons snooze and stop.",
+    notify_none: "No phones found. Install the Home Assistant app on your phone and sign in, then it shows up here.",
     presence_title: "Presence", presence_start: "Start sound automatically",
     presence_start_desc: "When {s} detects someone – only within the time window.", from: "From", to: "To",
     presence_stop: "Stop when nobody is there", presence_stop_after: "after {m} min", never: "never",
@@ -719,8 +727,14 @@ input[type=time].text { font: 600 18px var(--mono); width: auto; min-width: 130p
 }
 .ring button .ic { width: 22px; height: 22px; animation: none; }
 .ring button:focus-visible { outline: 3px solid #1c1305; outline-offset: 3px; }
+.ring .ring-btns { display: flex; gap: 10px; flex: none; }
+.ring button.quiet { min-width: 0; background: rgba(28,19,5,.14); color: #231503; }
+.ring.snoozed { animation: none; }
+.ring.snoozed .ic { animation: none; }
 .narrow-layout .ring { flex-wrap: wrap; }
-.narrow-layout .ring button { width: 100%; }
+.narrow-layout .ring .ring-btns { width: 100%; }
+.narrow-layout .ring .ring-btns button { flex: 1; min-width: 0; padding-inline: 12px; }
+.narrow-layout .ring > button { width: 100%; }
 @keyframes glow { 50% { box-shadow: 0 14px 56px -8px rgba(241,194,122,.85); } }
 @keyframes wiggle { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-12deg); } 20%, 40% { transform: rotate(12deg); } }
 
@@ -1313,7 +1327,7 @@ class DuskDawnPanel extends HTMLElement {
           <button class="spot" role="tab" data-action="spot" data-id="${esc(s.entry_id)}" aria-selected="${s.entry_id === spot.entry_id}" tabindex="${s.entry_id === spot.entry_id ? 0 : -1}">
             <span class="dot ${s.state?.playing ? "on" : ""}" aria-hidden="true"></span>${esc(s.name)}</button>`).join("")}</div>`
       : "";
-    const ring = st.alarm_ringing ? this._tplRing(spot) : "";
+    const ring = st.alarm_ringing || st.snooze_until ? this._tplRing(spot) : "";
 
     if (this._view === "settings" && this._isAdmin()) {
       return `${spotTabs}<main class="main" data-key="settings">${ring}${this._tplSettings(spot)}</main>`;
@@ -1347,10 +1361,18 @@ class DuskDawnPanel extends HTMLElement {
   _tplRing(spot) {
     const st = spot.state;
     const now = this._fmtTime(new Date());
+    const stop = `<button data-action="stop_alarm" aria-label="${esc(this._t("stop_alarm"))}">${icon("stop")}${esc(this._lang === "de" ? "Stopp" : "Stop")}</button>`;
+    if (!st.alarm_ringing) {
+      return `<section class="ring snoozed" role="status">
+      ${icon("alarm")}
+      <div class="rt"><b>${esc(this._t("snoozing"))}</b><span>${esc(this._t("snoozing_until", { t: this._fmtTime(new Date(st.snooze_until)) }))}${this._spots.length > 1 ? ` · ${esc(spot.name)}` : ""}</span></div>
+      ${stop}
+    </section>`;
+    }
     return `<section class="ring" role="alert" aria-live="assertive">
       ${icon("alarm")}
       <div class="rt"><b>${esc(this._t("ringing"))} · <span class="num">${now}</span></b><span>${esc(this._t("ringing_since"))}${this._spots.length > 1 ? ` · ${esc(spot.name)}` : ""}</span></div>
-      <button data-action="stop_alarm" aria-label="${esc(this._t("stop_alarm"))}">${icon("stop")}${esc(this._lang === "de" ? "Stopp" : "Stop")}</button>
+      <div class="ring-btns"><button class="quiet" data-action="snooze">${esc(this._t("snooze"))}</button>${stop}</div>
     </section>`;
   }
 
@@ -1666,7 +1688,10 @@ class DuskDawnPanel extends HTMLElement {
   /* ---- Automatik */
   _tplAuto(spot) {
     const st = spot.state || {};
-    const au = { presence_start: false, presence_from: "20:00", presence_to: "02:00", presence_stop_min: 0, presence_mode: "presence", presence_min: 10, pause_on_music: false, night_light_with_sound: false, ...(st.auto || {}) };
+    const au = { presence_start: false, presence_from: "20:00", presence_to: "02:00", presence_stop_min: 0, presence_mode: "presence", presence_min: 10, pause_on_music: false, night_light_with_sound: false, alarm_popup: true, alarm_notify: [], ...(st.auto || {}) };
+    const targets = spot.notify_targets || [];
+    // a chosen phone that is gone (app removed) stays visible, so it can be switched off
+    const chosen = [...targets, ...(au.alarm_notify || []).filter((n) => !targets.some((t) => t.service === n)).map((n) => ({ service: n, name: n }))];
     const hasPresence = !!spot.presence;
     const hasLight = (spot.lights || []).length || spot.diy_device;
     const stopMin = au.presence_stop_min || 0;
@@ -1709,6 +1734,20 @@ class DuskDawnPanel extends HTMLElement {
       <section class="card" aria-labelledby="h-startscene">
         <div class="card-head"><div><h2 id="h-startscene">${esc(this._t("start_scene"))}</h2><p class="hint">${esc(this._t("start_scene_desc"))}</p></div></div>
         <div class="chips scenes" role="group" aria-labelledby="h-startscene">${(st.presets || []).map((p) => `<button class="chip" data-action="auto_scene" data-id="${esc(p.id)}" aria-pressed="${(au.start_scene || "gute_nacht") === p.id}">${icon(this._presetIcon(p))}${esc(this._presetName(p))}</button>`).join("")}</div>
+      </section>
+      <section class="card" aria-labelledby="h-notify">
+        <div class="card-head"><h2 id="h-notify">${esc(this._t("notify_title"))}</h2></div>
+        <div class="row">
+          <span class="lead">${icon("alarm")}</span>
+          <div class="txt"><b id="au-pop-l">${esc(this._t("popup"))}</b><span>${esc(this._t("popup_desc"))}</span></div>
+          <button class="switch" role="switch" data-action="auto" data-key2="alarm_popup" aria-checked="${au.alarm_popup !== false}" aria-labelledby="au-pop-l"></button>
+        </div>
+        <div class="field" style="padding-left:54px">
+          <div class="field-head"><label id="au-nt-l">${esc(this._t("notify_phones"))}</label></div>
+          ${chosen.length
+            ? `<div class="chips" role="group" aria-labelledby="au-nt-l">${chosen.map((t) => `<button class="chip" data-action="auto_notify" data-id="${esc(t.service)}" aria-pressed="${(au.alarm_notify || []).includes(t.service)}">${esc(t.name)}</button>`).join("")}</div><p class="hint">${esc(this._t("notify_desc"))}</p>`
+            : `<p class="hint">${esc(this._t("notify_none"))}</p>`}
+        </div>
       </section>
       <section class="card" aria-labelledby="h-music">
         <div class="card-head"><h2 id="h-music">${esc(this._t("music_title"))}</h2></div>
@@ -1896,7 +1935,15 @@ class DuskDawnPanel extends HTMLElement {
       case "good_night":
         this._cmd("good_night", {}, (s) => { s.playing = true; }).then((r) => { if (r) this._toast(this._t("good_night_done")); }); break;
       case "stop_alarm":
-        this._cmd("stop_alarm", {}, (s) => { s.alarm_ringing = false; }); break;
+        this._cmd("stop_alarm", {}, (s) => { s.alarm_ringing = false; s.snooze_until = null; }); break;
+      case "snooze":
+        this._cmd("snooze", {}, (s) => { s.alarm_ringing = false; }); break;
+      case "auto_notify": {
+        const cur = st.auto?.alarm_notify || [];
+        const name = el.dataset.id;
+        const auto = { ...(st.auto || {}), alarm_notify: cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name] };
+        this._cmd("set_auto", { auto }, (s) => { s.auto = auto; }); break;
+      }
       case "scene": {
         const p = (st.presets || []).find((x) => x.id === el.dataset.id);
         this._cmd("activate_scene", { preset_id: el.dataset.id }, (s) => {

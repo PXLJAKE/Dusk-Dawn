@@ -12,6 +12,7 @@ from .const import ALARM_TONES, BUILTIN_PRESETS, REMOVED_TONES, SOUNDS
 from .samples import is_own
 
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+NOTIFY_RE = re.compile(r"^[a-z0-9_]{1,80}$")
 
 DEFAULT_AUTO: dict[str, Any] = {
     "presence_start": False,
@@ -23,6 +24,8 @@ DEFAULT_AUTO: dict[str, Any] = {
     "pause_on_music": False,
     "night_light_with_sound": False,
     "start_scene": "gute_nacht",  # scene started by the presence automation and the good-night action
+    "alarm_popup": True,          # dialog in the Home Assistant frontend while the alarm rings
+    "alarm_notify": [],           # notify actions (without "notify.") that get a message when the alarm rings
 }
 
 DEFAULT_ALARM: dict[str, Any] = {
@@ -54,6 +57,7 @@ def default_state() -> dict[str, Any]:
         "presets": copy.deepcopy(BUILTIN_PRESETS),
         "hidden_presets": [],  # built-in suggestions the user removed
         "alarm_ringing": False,
+        "snooze_until": None,  # ISO time at which a snoozed alarm rings again
         "next_alarm": None,
     }
 
@@ -228,6 +232,11 @@ def normalize_auto(auto: dict[str, Any], current: dict[str, Any]) -> dict[str, A
             out[key] = int(_clamp(value, 0, 120))
         elif key == "start_scene":
             out[key] = str(value or "")[:40]
+        elif key == "alarm_notify":
+            names = [str(v).removeprefix("notify.") for v in (value or [])]
+            if any(not NOTIFY_RE.match(n) for n in names):
+                raise ValueError("alarm_notify must be a list of notify action names")
+            out[key] = list(dict.fromkeys(names))[:10]
         elif key == "presence_mode":
             if value not in ("presence", "window"):
                 raise ValueError(f"invalid presence_mode {value!r}")
