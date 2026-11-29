@@ -22,6 +22,7 @@ STATIC_URL: Final = "/dusk_dawn_static"
 PANEL_URL_PATH: Final = "dusk-dawn"
 PANEL_COMPONENT: Final = "dusk-dawn-panel"
 PANEL_FILE: Final = "dusk-dawn-panel.js"
+POPUP_FILE: Final = "alarm-popup.js"
 PANEL_ICON: Final = "mdi:weather-night"
 
 # Dispatcher signal fired with the entry_id whenever a spot's state changes

@@ -2,6 +2,14 @@
 
 Jede Version wird automatisch als [GitHub-Release](https://github.com/PXLJAKE/Dusk-Dawn/releases) veröffentlicht, HACS bietet sie dann als Update an. Die vollständigen Release-Notes mit allen Pull Requests stehen dort. Hier eine Zusammenfassung.
 
+## 0.3.12
+
+- Wenn der Wecker klingelt: Popup auf jeder Seite von Home Assistant, Benachrichtigung aufs Handy mit Tasten, Schlummern ([#34](https://github.com/PXLJAKE/Dusk-Dawn/pull/34)).
+
+## 0.3.11
+
+- `numpy` steht in den Abhängigkeiten. Der Rust-Klangkern wird bei jedem Release neu gebaut ([#33](https://github.com/PXLJAKE/Dusk-Dawn/pull/33)).
+
 ## 0.3.9
 
 - Hochladen eigener Aufnahmen blockiert Home Assistant nicht mehr, zu große Uploads werden aufgeräumt ([#31](https://github.com/PXLJAKE/Dusk-Dawn/pull/31)).

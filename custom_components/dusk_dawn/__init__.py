@@ -23,6 +23,7 @@ from .const import (
     NAME,
     PANEL_COMPONENT,
     PANEL_FILE,
+    POPUP_FILE,
     PANEL_ICON,
     PANEL_URL_PATH,
     REMOVED_SOUNDS,
@@ -110,7 +111,12 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         embed_iframe=False,
         require_admin=False,
     )
-    hass.data[DATA_PANEL] = True
+    # The alarm popup is loaded on every page of the frontend, so it shows whatever is open
+    popup_file = Path(__file__).parent / "frontend" / POPUP_FILE
+    popup_stamp = int(await hass.async_add_executor_job(lambda: popup_file.stat().st_mtime))
+    popup_url = f"{STATIC_URL}/{POPUP_FILE}?v={integration.version}-{popup_stamp}"
+    frontend.add_extra_js_url(hass, popup_url)
+    hass.data[DATA_PANEL] = popup_url
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DuskDawnConfigEntry) -> bool:
@@ -162,8 +168,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: DuskDawnConfigEntry) ->
             e for e in hass.config_entries.async_entries(DOMAIN)
             if e.entry_id != entry.entry_id and e.state is ConfigEntryState.LOADED
         ]
-        if not others and hass.data.pop(DATA_PANEL, False):
+        if not others and (popup_url := hass.data.pop(DATA_PANEL, None)):
             frontend.async_remove_panel(hass, PANEL_URL_PATH)
+            frontend.remove_extra_js_url(hass, popup_url)
     return unloaded
 
 

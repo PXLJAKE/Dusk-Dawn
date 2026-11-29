@@ -44,6 +44,12 @@ Beliebig viele Weckzeiten mit:
 - Dauer und Lautstärke
 - Sonnenaufgang auf den Lampen davor
 
+### Wenn der Wecker klingelt
+
+- **Popup in Home Assistant:** Auf jeder Seite von Home Assistant erscheint ein Fenster mit **Wecker aus** und **Schlummern**, auch in der Handy-App. Egal, was gerade offen ist. Nach einem Update einmal die Seite neu laden bzw. die App neu starten.
+- **Benachrichtigung aufs Handy:** Unter **Automatik → Wenn der Wecker klingelt** die Handys mit der Home Assistant App antippen. Sie bekommen eine Mitteilung mit den Tasten **Schlummern** und **Wecker aus**. Auf dem iPhone kommt sie als „zeitkritisch“ an, auf Android mit hoher Priorität. Endet der Wecker, verschwindet die Mitteilung.
+- **Schlummern** macht den Wecker für 9 Minuten still, danach klingelt er wieder. **Wecker aus** beendet auch das Schlummern.
+
 ## Automatik
 
 Die Automatik startet die gewählte Abendszene (Standard „Gute Nacht“) in einem Zeitfenster. Zwei Arten:

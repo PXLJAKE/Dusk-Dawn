@@ -81,6 +81,9 @@ Services (domain `dusk_dawn`, target = config entry / device): `play` {preset?, 
 
 All commands require admin=False (normal users may control). Messages:
 - `dusk_dawn/spots` -> `{spots: [{entry_id, name, speakers, lights, presence, diy_device, state: <runtime state>}]}`
+- `dusk_dawn/alarm_popup` -> subscription for `frontend/alarm-popup.js` (loaded on every frontend page); sends
+  `{ringing: [{entry_id, name, snooze_min}]}` whenever the list of ringing spots with `auto.alarm_popup` changes.
+  `auto.alarm_notify` lists the notify actions that get a message; `state.snooze_until` is the ISO time of the next ring.
 - `dusk_dawn/subscribe` -> subscription; sends `{entry_id, state}` on every change (debounced 100 ms).
 - `dusk_dawn/command` {entry_id, action, ...}; actions:
   `play` {preset?}, `stop`, `toggle`, `set_level` {sound, level}, `set_volume` {volume},
@@ -88,7 +91,7 @@ All commands require admin=False (normal users may control). Messages:
   `set_timer` {minutes|null}, `good_night`,
   `light` {on?, brightness?, kelvin?, effect?: "sunrise"|"candle"|"fade"},
   `set_alarm` {alarm}, `delete_alarm` {alarm_id}, `ring` {tone?}, `stop_alarm`, `preview_tone` {tone},
-  `set_auto` {auto}
+  `set_auto` {auto}, `snooze` {minutes?}
   -> result `{state}`
 - `dusk_dawn/config` {entry_id, speakers?, lights?, presence?, name?} (admin only) -> updates entry options.
 - `dusk_dawn/entities` -> lists media_player / light / binary_sensor(occupancy, motion, presence) entities for the settings pickers: `[{entity_id, name, domain, device_class}]`.

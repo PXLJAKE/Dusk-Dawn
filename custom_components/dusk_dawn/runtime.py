@@ -43,6 +43,7 @@ from .const import (
     STORAGE_VERSION,
     TIMER_FADE_MAX_S,
 )
+from .alerts import AlarmAlerts, notify_targets
 from .diy import DiyLamp
 from .lights import LightController
 from .native import engine_kind
@@ -65,6 +66,7 @@ from .uploads import get_library
 _LOGGER = logging.getLogger(__name__)
 
 PREVIEW_S = 6.0
+SNOOZE_MIN = 9
 STREAM_MARKER = "/api/dusk_dawn/stream/"
 
 
@@ -102,6 +104,9 @@ class SpotRuntime:
         )
         self.lights_ctl = LightController(hass, self)
         self.scheduler = Scheduler(hass, self)
+        self.alerts = AlarmAlerts(hass, self)
+        self._alerted = False  # the notifications for the current alarm are out
+        self._last_ring: tuple[str, float, float] | None = None
         self._output_active = False
         self._previewing = False
         self._unsubs: dict[str, CALLBACK_TYPE] = {}
@@ -145,6 +150,7 @@ class SpotRuntime:
             "presence": self.presence,
             "diy_device": self.config[CONF_DIY_DEVICE],
             "engine": engine_kind(self.engine),
+            "notify_targets": notify_targets(self.hass),
             "state": self.snapshot(),
         }
 
@@ -163,12 +169,17 @@ class SpotRuntime:
             await self.diy.async_start()
             await self._push_alarms()
         self.scheduler.async_start()
+        self.alerts.async_start()
 
     async def async_shutdown(self) -> None:
         for unsub in self._unsubs.values():
             unsub()
         self._unsubs.clear()
         self.scheduler.async_stop()
+        self.alerts.async_stop()
+        if self._alerted:
+            self._alerted = False
+            await self.alerts.async_cleared()
         self.lights_ctl.cancel_effect()
         if self.diy:
             self.diy.async_stop()
@@ -177,7 +188,7 @@ class SpotRuntime:
         await self.store.async_save(self._stored())
 
     def _stored(self) -> dict[str, Any]:
-        return {k: v for k, v in self.state.items() if k not in ("alarm_ringing", "next_alarm", "playing")}
+        return {k: v for k, v in self.state.items() if k not in ("alarm_ringing", "next_alarm", "playing", "snooze_until")}
 
     @callback
     def async_add_listener(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
@@ -188,6 +199,13 @@ class SpotRuntime:
     def async_changed(self) -> None:
         """Persist (debounced) and notify entities and websocket subscribers."""
         self.store.async_delay_save(self._stored, 2.0)
+        ringing = bool(self.state["alarm_ringing"])
+        if ringing != self._alerted:  # also when the DIY lamp starts or ends the alarm by itself
+            self._alerted = ringing
+            self.hass.async_create_task(
+                self.alerts.async_ringing(SNOOZE_MIN) if ringing else self.alerts.async_cleared(),
+                f"dusk_dawn alarm notification {self.entry_id}",
+            )
         for listener in list(self._listeners):
             listener()
         async_dispatcher_send(self.hass, SIGNAL_STATE, self.entry_id)
@@ -589,6 +607,9 @@ class SpotRuntime:
             raise SpotError(f"Unknown alarm tone {tone!r}")
         duration_min = float(duration_min or default["duration_min"])
         volume = float(default["volume"] if volume is None else volume)
+        self._last_ring = (tone, duration_min, volume)
+        self._timer("snooze", None)
+        self.state["snooze_until"] = None
         self.state["alarm_ringing"] = True
         if self.diy:
             await self.diy.ring(tone, duration_min, volume)
@@ -605,6 +626,30 @@ class SpotRuntime:
         self.async_changed()
 
     async def async_stop_alarm(self) -> None:
+        """Stop the alarm for good (also ends a snooze)."""
+        self._timer("snooze", None)
+        self.state["snooze_until"] = None
+        await self._silence_alarm()
+        self.async_changed()
+
+    async def async_snooze(self, minutes: float | None = None) -> None:
+        """Silence the ringing alarm and ring again in a few minutes."""
+        if not self.state["alarm_ringing"]:
+            return
+        minutes = min(max(float(minutes or SNOOZE_MIN), 1.0), 60.0)
+        default = self._default_alarm()
+        again = self._last_ring or (default["tone"], float(default["duration_min"]), float(default["volume"]))
+        await self._silence_alarm()
+
+        async def _again(_now: datetime) -> None:
+            self._unsubs.pop("snooze", None)
+            await self.async_ring(*again)
+
+        self._timer("snooze", async_call_later(self.hass, minutes * 60, _again))
+        self.state["snooze_until"] = (dt_util.now() + timedelta(minutes=minutes)).isoformat()
+        self.async_changed()
+
+    async def _silence_alarm(self) -> None:
         self._timer("alarm_end", None)
         was = self.state["alarm_ringing"]
         self.state["alarm_ringing"] = False
@@ -614,7 +659,6 @@ class SpotRuntime:
         elif self.engine is not None:
             self.engine.stop_alarm()
             await self._release_output()
-        self.async_changed()
 
     async def async_preview_tone(self, tone: str) -> None:
         if tone not in ALARM_TONES:
