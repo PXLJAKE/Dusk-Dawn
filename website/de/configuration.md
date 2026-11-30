@@ -18,6 +18,17 @@ Ein **Schlafplatz** verbindet Lautsprecher, Lampen und optional einen Präsenzme
 
 Für jedes weitere Zimmer die Integration einfach noch einmal hinzufügen. Jeder Schlafplatz hat eigene Lautsprecher, Lampen, Szenen-Auswahl, Wecker und Automatik.
 
+## Mehrere Personen
+
+Jeder Schlafplatz lässt sich Home-Assistant-Benutzern zuordnen, zum Beispiel Eltern, Kind 1 und Kind 2. In der Seitenleiste das Zahnrad öffnen und unter **Wer nutzt diesen Schlafplatz** die Personen anhaken.
+
+- Wer eingeloggt ist, sieht in der Seitenleiste nur seine eigenen Schlafplätze.
+- Das Wecker-Popup erscheint nur bei den Personen des Schlafplatzes, der klingelt.
+- Personen mit Admin-Rechten sehen alle Schlafplätze und können sie einstellen. Das Popup bekommen sie nur für ihre eigenen.
+- Ist niemand angehakt, sehen alle den Schlafplatz.
+
+Die Entitäten des Schlafplatzes (Schalter, Lautstärke …) bleiben in Home Assistant für alle sichtbar.
+
 ## Einstellungen später ändern
 
 Lautsprecher, Lampen und Melder lassen sich jederzeit ändern:

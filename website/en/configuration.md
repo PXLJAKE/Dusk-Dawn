@@ -18,6 +18,17 @@ A **sleep spot** connects speakers, lights and optionally a presence sensor. Cre
 
 For every further room simply add the integration again. Every sleep spot has its own speakers, lights, scene selection, alarms and automation.
 
+## Several people
+
+Each sleep spot can be assigned to Home Assistant users, for example parents, child 1 and child 2. Open the cog in the sidebar and tick the people under **Who uses this sleep spot**.
+
+- Whoever is logged in only sees their own sleep spots in the sidebar.
+- The alarm popup only appears for the people of the sleep spot that rings.
+- Administrators see all sleep spots and can change them. They get the popup only for their own.
+- With nobody ticked, everybody sees the sleep spot.
+
+The entities of the sleep spot (switches, volume …) stay visible to everybody in Home Assistant.
+
 ## Change settings later
 
 Speakers, lights and sensors can be changed at any time:

@@ -21,6 +21,7 @@ Danach erscheint links in der Seitenleiste **Dusk & Dawn**.
 - **Wecker:** beliebig viele Weckzeiten mit Wochentagen, Weckton (Glocken oder Klassisch) mit Vorhören, Dauer, Lautstärke und Sonnenaufgang davor.
 - **Automatik:** Startet die gewählte Abendszene (Standard „Gute Nacht“) im Zeitfenster entweder erst, wenn jemand mindestens 10 Minuten (einstellbar) im Raum ist, oder nur nach Zeitraum ohne Sensor (Start zu Beginn, Stopp am Ende). Aus, wenn niemand mehr da ist. Pause bei Musik. Ein ausgeschalteter Sleep-Timer bleibt aus.
 - **Wenn der Wecker klingelt:** Popup auf jeder Seite von Home Assistant (auch in der Handy-App) mit „Wecker aus“ und „Schlummern“ (9 Minuten). Dazu auf Wunsch eine Benachrichtigung aufs Handy mit denselben Tasten; die Handys wählt man unter Automatik.
+- **Mehrere Personen:** Jeder Schlafplatz lässt sich Home-Assistant-Benutzern zuordnen (Zahnrad → „Wer nutzt diesen Schlafplatz“). Dann sieht jede Person in der Seitenleiste nur ihre eigenen Schlafplätze und bekommt nur deren Wecker-Popup. Admins sehen alle.
 - **Lautstärke:** Die Klänge sind absichtlich leiser als Musik über AirPlay oder Music Assistant. Regler ganz oben entspricht −18 dB, bei 50 % sind es etwa −38 dB. Der Wecker ist zusätzlich um 12 dB gedämpft. Mit der DIY-Soundlampe rechnet die Lampe diese Kurve selbst, sie braucht dafür das aktuelle Update.
 - **Zahnrad:** Lautsprecher, Lampen und Melder ändern.
 - **Sonne/Mond oben rechts:** Design wechseln: wie Home Assistant (automatisch), hell oder dunkel. Die Wahl merkt sich jeder Browser selbst.

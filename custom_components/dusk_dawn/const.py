@@ -11,6 +11,7 @@ CONF_SPEAKERS: Final = "speakers"
 CONF_LIGHTS: Final = "lights"
 CONF_PRESENCE: Final = "presence"
 CONF_DIY_DEVICE: Final = "diy_device"
+CONF_USERS: Final = "users"  # ids of the Home Assistant users this spot belongs to; empty = everybody
 
 STORAGE_VERSION: Final = 1
 STORAGE_KEY: Final = "dusk_dawn.{entry_id}"  # contract: dusk_dawn.<entry_id>

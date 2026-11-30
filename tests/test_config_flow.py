@@ -70,4 +70,5 @@ async def test_options_flow(hass: HomeAssistant) -> None:
         "lights": [],
         "presence": None,
         "diy_device": "sleepgen",
+        "users": [],
     }
