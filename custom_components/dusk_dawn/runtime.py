@@ -14,6 +14,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
+from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, CONF_NAME
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
@@ -31,6 +32,7 @@ from .const import (
     CONF_LIGHTS,
     CONF_PRESENCE,
     CONF_SPEAKERS,
+    CONF_USERS,
     DEFAULT_PRESET,
     FADE_IN_S,
     FADE_OUT_STOP_S,
@@ -83,6 +85,7 @@ def spot_config(entry: ConfigEntry) -> dict[str, Any]:
         CONF_LIGHTS: list(cfg.get(CONF_LIGHTS) or []),
         CONF_PRESENCE: cfg.get(CONF_PRESENCE) or None,
         CONF_DIY_DEVICE: cfg.get(CONF_DIY_DEVICE) or None,
+        CONF_USERS: [str(u) for u in cfg.get(CONF_USERS) or []],
     }
 
 
@@ -134,6 +137,19 @@ class SpotRuntime:
         return self.config[CONF_PRESENCE]
 
     @property
+    def users(self) -> list[str]:
+        """Ids of the Home Assistant users this spot belongs to; empty means everybody."""
+        return self.config[CONF_USERS]
+
+    def is_users(self, user: User | None) -> bool:
+        """Is this the user's own spot? (it gets the alarm popup)"""
+        return not self.users or (user is not None and user.id in self.users)
+
+    def visible_to(self, user: User | None) -> bool:
+        """May the user see and control the spot? Administrators manage all of them."""
+        return self.is_users(user) or bool(user and user.is_admin)
+
+    @property
     def presets(self) -> list[dict[str, Any]]:
         return self.state["presets"]
 
@@ -149,6 +165,7 @@ class SpotRuntime:
             "lights": self.lights,
             "presence": self.presence,
             "diy_device": self.config[CONF_DIY_DEVICE],
+            "users": self.users,
             "engine": engine_kind(self.engine),
             "notify_targets": notify_targets(self.hass),
             "state": self.snapshot(),

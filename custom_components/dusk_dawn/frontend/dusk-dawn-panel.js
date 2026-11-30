@@ -170,6 +170,8 @@ const STR = {
     music_title: "Musik", pause_on_music: "Pausieren, wenn Musik läuft", pause_desc: "Hält an, sobald auf dem Lautsprecher etwas anderes gespielt wird, und macht danach weiter.",
     light_title: "Licht", night_light: "Nachtlicht mit Klang", night_light_desc: "Schaltet das Licht gedimmt und warm ein, wenn der Klang startet.",
     name: "Name", speakers: "Lautsprecher", speakers_hint: "Hierhin wird der Klang gestreamt.",
+    users: "Wer nutzt diesen Schlafplatz", users_hint: "Nur diese Personen sehen den Schlafplatz in der Seitenleiste und bekommen das Wecker-Popup. Ohne Auswahl sehen ihn alle. Personen mit Admin-Rechten sehen immer alle Schlafplätze, das Popup bekommen sie nur für ihre eigenen.",
+    users_all: "Alle", users_admin: "Admin", other_spot: "Schlafplatz von jemand anderem",
     lights: "Lichter", lights_hint: "Für Nachtlicht und Sonnenaufgang.", presence: "Anwesenheitssensor", presence_hint: "Für den automatischen Start.",
     none: "Keiner", filter: "Filtern …", filter_label: "{x} filtern", saved: "Gespeichert", no_entities: "Keine passenden Entitäten gefunden.",
     diy_hint: "Dieser Schlafplatz nutzt eine DIY-Soundlampe. Der Klang läuft direkt auf der Lampe, nicht als Stream.",
@@ -241,6 +243,8 @@ const STR = {
     music_title: "Music", pause_on_music: "Pause while music plays", pause_desc: "Pauses as soon as something else plays on the speaker and resumes afterwards.",
     light_title: "Light", night_light: "Night light with sound", night_light_desc: "Turns the light on dimmed and warm when the sound starts.",
     name: "Name", speakers: "Speakers", speakers_hint: "The sound is streamed to these.",
+    users: "Who uses this sleep spot", users_hint: "Only these people see the sleep spot in the sidebar and get the alarm popup. With nobody chosen, everybody sees it. Administrators always see all sleep spots, but get the popup only for their own.",
+    users_all: "Everybody", users_admin: "Admin", other_spot: "Somebody else's sleep spot",
     lights: "Lights", lights_hint: "Used for night light and sunrise.", presence: "Presence sensor", presence_hint: "Used for the automatic start.",
     none: "None", filter: "Filter …", filter_label: "Filter {x}", saved: "Saved", no_entities: "No matching entities found.",
     diy_hint: "This spot uses a DIY sound lamp. The sound plays on the lamp itself, not as a stream.",
@@ -428,6 +432,8 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .spot[aria-selected="true"] { background: var(--surface-2); color: var(--fg); border-color: var(--line-2); }
 .spot .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); }
 .spot .dot.on { background: var(--brass); box-shadow: 0 0 0 3px var(--brass-dim); }
+.spot .other { display: inline-flex; opacity: .6; }
+.spot .other .ic { width: 15px; height: 15px; }
 
 /* main layout */
 .main { max-width: 1240px; margin: 0 auto; padding: 16px 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -834,6 +840,7 @@ class DuskDawnPanel extends HTMLElement {
     this._confirmDel = null;
     this._lib = null; this._uploading = {}; this._confirmFile = null; this._confirmSound = null; this._newSoundName = "";
     this._entities = null;
+    this._users = null;
     this._cfg = null; // settings draft
     this._filters = {};
     this._toastMsg = null;
@@ -1325,7 +1332,7 @@ class DuskDawnPanel extends HTMLElement {
     const spotTabs = spots.length > 1
       ? `<div class="spotbar" role="tablist" aria-label="${esc(this._t("spots"))}">${spots.map((s) => `
           <button class="spot" role="tab" data-action="spot" data-id="${esc(s.entry_id)}" aria-selected="${s.entry_id === spot.entry_id}" tabindex="${s.entry_id === spot.entry_id ? 0 : -1}">
-            <span class="dot ${s.state?.playing ? "on" : ""}" aria-hidden="true"></span>${esc(s.name)}</button>`).join("")}</div>`
+            <span class="dot ${s.state?.playing ? "on" : ""}" aria-hidden="true"></span>${esc(s.name)}${s.mine === false ? `<span class="other" title="${esc(this._t("other_spot"))}" aria-label="${esc(this._t("other_spot"))}">${icon("person")}</span>` : ""}</button>`).join("")}</div>`
       : "";
     const ring = st.alarm_ringing || st.snooze_until ? this._tplRing(spot) : "";
 
@@ -1774,7 +1781,7 @@ class DuskDawnPanel extends HTMLElement {
     if (keepDirty && this._cfg && this._cfg.entry_id === spot.entry_id && this._cfg.dirty) return;
     this._cfg = {
       entry_id: spot.entry_id, name: spot.name || "", speakers: [...(spot.speakers || [])],
-      lights: [...(spot.lights || [])], presence: spot.presence || null, dirty: false,
+      lights: [...(spot.lights || [])], presence: spot.presence || null, users: [...(spot.users || [])], dirty: false,
     };
   }
 
@@ -1785,6 +1792,11 @@ class DuskDawnPanel extends HTMLElement {
     } catch (err) {
       console.warn("[dusk-dawn] entities failed", err);
       this._entities = [];
+    }
+    try {
+      this._users = (await this._hass.callWS({ type: "dusk_dawn/users" })).users || [];
+    } catch (err) {
+      this._users = []; // older backend or no admin: the card says so
     }
     this._schedule();
   }
@@ -1821,6 +1833,22 @@ class DuskDawnPanel extends HTMLElement {
     </section>`;
   }
 
+  _tplUsers() {
+    const cfg = this._cfg;
+    const all = [...(this._users || [])];
+    // keep chosen people visible even if they are not listed (deactivated)
+    cfg.users.forEach((id) => { if (!all.find((u) => u.id === id)) all.push({ id, name: id }); });
+    const rows = this._users === undefined || this._users === null
+      ? `<p class="hint" style="padding:10px">${esc(this._t("loading"))}</p>`
+      : all.map((u) => `<label class="pick" data-key="${esc(u.id)}"><input type="checkbox" data-pick="users" value="${esc(u.id)}" ${cfg.users.includes(u.id) ? "checked" : ""}>
+        <span class="pt"><b>${esc(u.name)}</b>${u.admin ? `<small>${esc(this._t("users_admin"))}</small>` : ""}</span></label>`).join("");
+    return `<section class="card" aria-labelledby="h-users">
+      <div class="card-head"><div><h2 id="h-users">${esc(this._t("users"))}</h2><p class="hint">${esc(this._t("users_hint"))}</p></div>
+        <span class="hint">${esc(cfg.users.length ? this._t("selected_n", { n: cfg.users.length }) : this._t("users_all"))}</span></div>
+      <div class="picklist" role="group" aria-labelledby="h-users">${rows}</div>
+    </section>`;
+  }
+
   _tplSettings(spot) {
     if (!this._cfg || this._cfg.entry_id !== spot.entry_id) this._initCfg();
     if (this._entities === null && !this._entLoading) { this._entLoading = true; this._loadEntities().then(() => { this._entLoading = false; }); }
@@ -1839,6 +1867,7 @@ class DuskDawnPanel extends HTMLElement {
         ${spot.diy_device ? "" : this._tplPicker("speakers", true)}
         ${this._tplPicker("lights", true)}
         <div class="span">${this._tplPicker("presence", false)}</div>
+        <div class="span">${this._tplUsers()}</div>
         <section class="card span">
           <div class="row wrap"><div class="txt"><b>${esc(this._t("manage"))}</b><span>${esc(this._t("add_spot_hint"))}</span></div>
           <a class="btn" href="/config/integrations/integration/dusk_dawn" data-nav="/config/integrations/integration/dusk_dawn">${icon("external")}${esc(this._t("manage"))}</a></div>
@@ -2318,11 +2347,11 @@ class DuskDawnPanel extends HTMLElement {
     const cfg = this._cfg;
     const spot = this._spot();
     if (!cfg || !spot) return;
-    const msg = { type: "dusk_dawn/config", entry_id: cfg.entry_id, name: cfg.name.trim(), lights: cfg.lights, presence: cfg.presence };
+    const msg = { type: "dusk_dawn/config", entry_id: cfg.entry_id, name: cfg.name.trim(), lights: cfg.lights, presence: cfg.presence, users: cfg.users };
     if (!spot.diy_device) msg.speakers = cfg.speakers;
     try {
       await this._hass.callWS(msg);
-      Object.assign(spot, { name: msg.name, lights: msg.lights, presence: msg.presence }, msg.speakers ? { speakers: msg.speakers } : {});
+      Object.assign(spot, { name: msg.name, lights: msg.lights, presence: msg.presence, users: msg.users }, msg.speakers ? { speakers: msg.speakers } : {});
       cfg.dirty = false;
       this._toast(this._t("saved"));
       this._loadSpots();

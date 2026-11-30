@@ -2,6 +2,10 @@
 
 Every version is published automatically as a [GitHub release](https://github.com/PXLJAKE/Dusk-Dawn/releases), and HACS then offers it as an update. The full release notes with all pull requests are there. Here is a summary.
 
+## 0.3.13
+
+- Sleep spots can be assigned to Home Assistant users: everybody only sees their own and only gets their alarm popup ([#35](https://github.com/PXLJAKE/Dusk-Dawn/pull/35)).
+
 ## 0.3.12
 
 - When the alarm rings: popup on every page of Home Assistant, notification on the phone with buttons, snooze ([#34](https://github.com/PXLJAKE/Dusk-Dawn/pull/34)).

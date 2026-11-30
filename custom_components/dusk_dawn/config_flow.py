@@ -15,7 +15,7 @@ from homeassistant.helpers.selector import (
     TextSelector,
 )
 
-from .const import CONF_DIY_DEVICE, CONF_LIGHTS, CONF_PRESENCE, CONF_SPEAKERS, DOMAIN
+from .const import CONF_DIY_DEVICE, CONF_LIGHTS, CONF_PRESENCE, CONF_SPEAKERS, CONF_USERS, DOMAIN
 
 
 def spot_schema() -> vol.Schema:
@@ -80,6 +80,8 @@ class DuskDawnOptionsFlow(OptionsFlow):
             if not data[CONF_NAME]:
                 errors[CONF_NAME] = "name_required"
             else:
+                # the users of the spot are chosen in the panel, keep them
+                data[CONF_USERS] = list(current.get(CONF_USERS) or [])
                 # the entry title follows the name on the next setup (see __init__.py)
                 return self.async_create_entry(data=data)
         suggested = user_input or {k: v for k, v in current.items() if v is not None}

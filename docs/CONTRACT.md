@@ -81,6 +81,9 @@ Services (domain `dusk_dawn`, target = config entry / device): `play` {preset?, 
 
 All commands require admin=False (normal users may control). Messages:
 - `dusk_dawn/spots` -> `{spots: [{entry_id, name, speakers, lights, presence, diy_device, state: <runtime state>}]}`
+- Spots can belong to users (entry option `users`: user ids, empty = everybody). `spots`, `subscribe` and `command`
+  only cover the spots of the connected user (administrators: all, each with `mine`); `alarm_popup` only the user's own.
+  `dusk_dawn/users` (admin) lists the users, `dusk_dawn/config` accepts `users`.
 - `dusk_dawn/alarm_popup` -> subscription for `frontend/alarm-popup.js` (loaded on every frontend page); sends
   `{ringing: [{entry_id, name, snooze_min}]}` whenever the list of ringing spots with `auto.alarm_popup` changes.
   `auto.alarm_notify` lists the notify actions that get a message; `state.snooze_until` is the ISO time of the next ring.

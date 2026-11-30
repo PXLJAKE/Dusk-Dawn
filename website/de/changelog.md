@@ -2,6 +2,10 @@
 
 Jede Version wird automatisch als [GitHub-Release](https://github.com/PXLJAKE/Dusk-Dawn/releases) veröffentlicht, HACS bietet sie dann als Update an. Die vollständigen Release-Notes mit allen Pull Requests stehen dort. Hier eine Zusammenfassung.
 
+## 0.3.13
+
+- Schlafplätze lassen sich Home-Assistant-Benutzern zuordnen: Jede Person sieht nur ihre eigenen und bekommt nur deren Wecker-Popup ([#35](https://github.com/PXLJAKE/Dusk-Dawn/pull/35)).
+
 ## 0.3.12
 
 - Wenn der Wecker klingelt: Popup auf jeder Seite von Home Assistant, Benachrichtigung aufs Handy mit Tasten, Schlummern ([#34](https://github.com/PXLJAKE/Dusk-Dawn/pull/34)).

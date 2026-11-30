@@ -12,7 +12,7 @@ from homeassistant.const import ATTR_DEVICE_CLASS, ATTR_FRIENDLY_NAME, CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from .const import CONF_LIGHTS, CONF_PRESENCE, CONF_SPEAKERS, DOMAIN, SIGNAL_STATE
+from .const import CONF_LIGHTS, CONF_PRESENCE, CONF_SPEAKERS, CONF_USERS, DOMAIN, SIGNAL_STATE
 from .runtime import SNOOZE_MIN, SpotError
 from .samples import DecodeError
 from .uploads import get_library, refresh_engines
@@ -39,6 +39,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_command)
     websocket_api.async_register_command(hass, ws_config)
     websocket_api.async_register_command(hass, ws_entities)
+    websocket_api.async_register_command(hass, ws_users)
     websocket_api.async_register_command(hass, ws_sounds)
     websocket_api.async_register_command(hass, ws_sound_delete)
     websocket_api.async_register_command(hass, ws_sound_add)
@@ -62,7 +63,12 @@ def _spot(hass: HomeAssistant, entry_id: str) -> SpotRuntime | None:
 @websocket_api.websocket_command({vol.Required("type"): "dusk_dawn/spots"})
 @callback
 def ws_spots(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    connection.send_result(msg["id"], {"spots": [rt.spot_info() for rt in _spots(hass)]})
+    """The spots of the connected user. Administrators get all of them, their own first."""
+    user = connection.user
+    spots = [rt for rt in _spots(hass) if rt.visible_to(user)]
+    # explicitly mine, then shared ones, then (administrators only) those of other people
+    spots.sort(key=lambda rt: 0 if user.id in rt.users else 1 if not rt.users else 2)
+    connection.send_result(msg["id"], {"spots": [{**rt.spot_info(), "mine": rt.is_users(user)} for rt in spots]})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "dusk_dawn/subscribe"})
@@ -75,7 +81,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     @callback
     def _send(entry_id: str) -> None:
         pending.pop(entry_id, None)
-        if (rt := _spot(hass, entry_id)) is not None:
+        if (rt := _spot(hass, entry_id)) is not None and rt.visible_to(connection.user):
             connection.send_message(websocket_api.event_message(msg_id, {"entry_id": entry_id,
                                                                          "state": rt.snapshot()}))
 
@@ -96,6 +102,8 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     connection.subscriptions[msg_id] = _unsubscribe
     connection.send_result(msg_id)
     for rt in _spots(hass):  # initial state, so the panel never misses a change
+        if not rt.visible_to(connection.user):
+            continue
         connection.send_message(websocket_api.event_message(msg_id, {"entry_id": rt.entry_id,
                                                                      "state": rt.snapshot()}))
 
@@ -112,6 +120,7 @@ def ws_alarm_popup(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
             {"entry_id": rt.entry_id, "name": rt.name, "snooze_min": SNOOZE_MIN}
             for rt in _spots(hass)
             if rt.state["alarm_ringing"] and rt.state["auto"].get("alarm_popup", True)
+            and rt.is_users(connection.user)  # only the people the spot belongs to, not every administrator
         ]
 
     @callback
@@ -201,7 +210,7 @@ async def _dispatch(rt: SpotRuntime, action: str, msg: dict[str, Any]) -> None:
 @websocket_api.async_response
 async def ws_command(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     rt = _spot(hass, msg["entry_id"])
-    if rt is None:
+    if rt is None or not rt.visible_to(connection.user):  # a spot of somebody else looks like no spot
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown spot")
         return
     try:
@@ -223,6 +232,7 @@ async def ws_command(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         vol.Optional("speakers"): [str],
         vol.Optional("lights"): [str],
         vol.Optional("presence"): vol.Any(None, str),
+        vol.Optional("users"): [str],
     }
 )
 @websocket_api.require_admin
@@ -237,10 +247,27 @@ async def ws_config(hass: HomeAssistant, connection: websocket_api.ActiveConnect
                       ("presence", CONF_PRESENCE)):
         if key in msg:
             options[conf] = msg[key] or None if key == "presence" else msg[key]
+    if "users" in msg:
+        known = {u.id for u in await hass.auth.async_get_users()}
+        options[CONF_USERS] = [u for u in dict.fromkeys(msg["users"]) if u in known]
     title = options.get(CONF_NAME) or entry.title
     # the update listener reloads the entry with the new options
     hass.config_entries.async_update_entry(entry, options=options, title=title)
     connection.send_result(msg["id"], {"entry_id": entry.entry_id, "options": options})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "dusk_dawn/users"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_users(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The people who can log in, for "who uses this spot" in the settings."""
+    users = [
+        {"id": u.id, "name": u.name or "?", "admin": u.is_admin}
+        for u in await hass.auth.async_get_users()
+        if u.is_active and not u.system_generated
+    ]
+    users.sort(key=lambda u: u["name"].casefold())
+    connection.send_result(msg["id"], {"users": users})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "dusk_dawn/entities"})

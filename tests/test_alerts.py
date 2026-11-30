@@ -134,3 +134,69 @@ async def test_popup_subscription(
     msg = await ws.receive_json()
     assert msg["type"] == "result" and msg["result"]["spots"][0]["notify_targets"] == []
     await rt.async_stop_alarm()
+
+
+async def test_spots_belong_to_users(
+    hass: HomeAssistant, setup_spot: MockConfigEntry, hass_ws_client: WebSocketGenerator,
+    hass_admin_user, hass_read_only_user, hass_read_only_access_token: str,
+    play_media_calls: list[ServiceCall],
+) -> None:
+    """A spot with users is only shown to them (and to administrators); the popup only to them."""
+    entry_id = setup_spot.entry_id
+    admin = await hass_ws_client(hass)
+    child = await hass_ws_client(hass, hass_read_only_access_token)
+
+    async def call(ws, payload):
+        await ws.send_json_auto_id(payload)
+        return await ws.receive_json()
+
+    # nobody chosen: everybody sees it and it counts as their own
+    for ws in (admin, child):
+        spots = (await call(ws, {"type": "dusk_dawn/spots"}))["result"]["spots"]
+        assert [(s["entry_id"], s["mine"], s["users"]) for s in spots] == [(entry_id, True, [])]
+
+    users = (await call(admin, {"type": "dusk_dawn/users"}))["result"]["users"]
+    assert {u["id"] for u in users} >= {hass_admin_user.id, hass_read_only_user.id}
+    assert not (await call(child, {"type": "dusk_dawn/users"}))["success"]
+
+    # the spot becomes the child's (unknown ids are dropped); the entry reloads
+    msg = await call(admin, {"type": "dusk_dawn/config", "entry_id": entry_id,
+                             "users": [hass_read_only_user.id, "nobody"]})
+    assert msg["result"]["options"]["users"] == [hass_read_only_user.id]
+    await hass.async_block_till_done()
+    rt = setup_spot.runtime_data
+    assert rt.users == [hass_read_only_user.id]
+
+    spots = (await call(admin, {"type": "dusk_dawn/spots"}))["result"]["spots"]
+    assert [(s["entry_id"], s["mine"]) for s in spots] == [(entry_id, False)]  # the administrator manages it
+    spots = (await call(child, {"type": "dusk_dawn/spots"}))["result"]["spots"]
+    assert [(s["entry_id"], s["mine"]) for s in spots] == [(entry_id, True)]
+
+    # popup: only for the child
+    for ws in (admin, child):
+        assert (await call(ws, {"type": "dusk_dawn/alarm_popup"}))["success"]
+        assert (await ws.receive_json())["event"] == {"ringing": []}
+    await rt.async_ring()
+    assert (await child.receive_json())["event"]["ringing"][0]["entry_id"] == entry_id
+    await child.send_json_auto_id({"type": "dusk_dawn/command", "entry_id": entry_id, "action": "stop_alarm"})
+    got = [await child.receive_json(), await child.receive_json()]  # the result and the popup event, in any order
+    assert any(m.get("success") for m in got) and any(m.get("event") == {"ringing": []} for m in got)
+    # the administrator got no popup event in between: the next message is the answer to this call
+    assert (await call(admin, {"type": "dusk_dawn/spots"}))["type"] == "result"
+
+    # now it is the administrator's: the child neither sees nor controls it
+    await call(admin, {"type": "dusk_dawn/config", "entry_id": entry_id, "users": [hass_admin_user.id]})
+    await hass.async_block_till_done()
+    assert (await call(child, {"type": "dusk_dawn/spots"}))["result"]["spots"] == []
+    msg = await call(child, {"type": "dusk_dawn/command", "entry_id": entry_id, "action": "play"})
+    assert not msg["success"] and msg["error"]["code"] == "not_found"
+    assert setup_spot.runtime_data.state["playing"] is False
+
+
+async def test_options_flow_keeps_users(hass: HomeAssistant, setup_spot: MockConfigEntry) -> None:
+    hass.config_entries.async_update_entry(setup_spot, options={**setup_spot.data, "users": ["abc"]})
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(setup_spot.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "Bedroom", "speakers": ["media_player.bedroom"], "lights": []})
+    assert result["data"]["users"] == ["abc"]
