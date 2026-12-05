@@ -88,6 +88,27 @@ AirPlay 2 wird beim Installieren aus dem Quellcode gebaut (shairport-sync mit nq
 
 Alle mitgelieferten Klänge werden live auf dem Pi erzeugt (keine Dateien, keine Lizenzfragen). Eigene Aufnahmen gehen zusätzlich: 16-bit-WAV auf den Pi kopieren und in `config.yaml` unter `sounds:` eintragen, z. B. `file:/home/pi/sounds/regen-am-fenster.wav`. Die Datei wird automatisch nahtlos geloopt und in der Lautstärke angeglichen. Legale Quellen: freesound.org mit Filter CC0, Pixabay oder eigene Handyaufnahmen.
 
+## Wenn AirPlay verbunden ist, aber stumm bleibt
+
+Erst am iPhone die Lautstärke hochdrehen (AirPlay hat einen eigenen Regler). Dann **Spotify Connect** auf die Lampe starten: Spielt Spotify, liegt es an AirPlay oder am Netzwerk. Bleibt auch Spotify stumm, liegt es am gemeinsamen Mischer.
+
+Vor jedem Neustart die Diagnose sichern, sonst ist die Spur weg:
+
+```bash
+cd ~/SleepGenerator && sudo ./hardware/device/system/diagnose.sh   # schreibt /tmp/soundlampe-diagnose-<Datum>.txt
+```
+
+Danach schrittweise neu starten und nach jedem Schritt AirPlay testen. Der Schritt, der hilft, zeigt die Ursache:
+
+```bash
+sudo systemctl restart shairport-sync          # 1. nur AirPlay
+sudo systemctl restart nqptp shairport-sync    # 2. AirPlay mit Zeitgeber
+sudo systemctl restart sleepgen                # 3. Klänge (gibt den Mischer frei)
+sudo reboot                                    # 4. alles
+```
+
+Steht der Pi in einem eigenen VLAN: AirPlay 2 braucht zwischen iPhone und Pi in beide Richtungen UDP 319 und 320 (Zeitsynchronisation), TCP 7000 und die dynamischen UDP-Ports. Ohne die Zeitsynchronisation verbindet sich das iPhone und es bleibt still.
+
 ## Wenn der Klang stottert
 
 Die Lampe rechnet den Klang eine Sekunde im Voraus (`audio.buffer_s` in `config.yaml`). Stottert es trotzdem, wenn viele Klänge gleichzeitig laufen, `buffer_s: 2` setzen und `sudo systemctl restart sleepgen`. Regler reagieren dann entsprechend später. `journalctl -u sleepgen` zeigt „audio render too slow“, wenn der Pi nicht hinterherkommt.
