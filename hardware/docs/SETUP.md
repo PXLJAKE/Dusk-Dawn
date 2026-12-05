@@ -95,7 +95,7 @@ Erst am iPhone die Lautstärke hochdrehen (AirPlay hat einen eigenen Regler). Da
 Vor jedem Neustart die Diagnose sichern, sonst ist die Spur weg:
 
 ```bash
-cd ~/SleepGenerator && sudo ./hardware/device/system/diagnose.sh   # schreibt /tmp/soundlampe-diagnose-<Datum>.txt
+cd ~/Dusk-Dawn && sudo ./hardware/device/system/diagnose.sh   # schreibt /tmp/soundlampe-diagnose-<Datum>.txt
 ```
 
 Danach schrittweise neu starten und nach jedem Schritt AirPlay testen. Der Schritt, der hilft, zeigt die Ursache:
