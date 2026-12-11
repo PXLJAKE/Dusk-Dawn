@@ -90,7 +90,9 @@ Alle mitgelieferten Klänge werden live auf dem Pi erzeugt (keine Dateien, keine
 
 ## Wenn AirPlay verbunden ist, aber stumm bleibt
 
-Erst am iPhone die Lautstärke hochdrehen (AirPlay hat einen eigenen Regler). Dann **Spotify Connect** auf die Lampe starten: Spielt Spotify, liegt es an AirPlay oder am Netzwerk. Bleibt auch Spotify stumm, liegt es am gemeinsamen Mischer.
+Sind AirPlay, Spotify **und** Music Assistant stumm, während die Klänge der Lampe laufen, passen EQ und `/etc/asound.conf` nicht zusammen (CamillaDSP hält die Soundkarte, `default` zeigt aber direkt darauf; im Log steht „Device or resource busy“). Das behebt `sudo sleepgen-eq neutral` (oder `sudo sleepgen-eq aus` für den Betrieb ohne EQ), danach `sudo systemctl restart shairport-sync squeezelite raspotify sleepgen`.
+
+Sonst: Erst am iPhone die Lautstärke hochdrehen (AirPlay hat einen eigenen Regler). Dann **Spotify Connect** auf die Lampe starten: Spielt Spotify, liegt es an AirPlay oder am Netzwerk. Bleibt auch Spotify stumm, liegt es am gemeinsamen Mischer.
 
 Vor jedem Neustart die Diagnose sichern, sonst ist die Spur weg:
 
