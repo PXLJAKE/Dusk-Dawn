@@ -27,8 +27,16 @@ python3 -m venv --system-site-packages /opt/sleepgen/venv
 [ -f /etc/sleepgen/config.yaml ] || cp "$DEVICE_DIR/config.example.yaml" /etc/sleepgen/config.yaml
 
 echo "==> audio mixing + music player"
-cp "$HERE/asound.conf" /etc/asound.conf
 cp "$HERE/asound.conf" /etc/asound.conf.direct
+# Läuft der EQ (CamillaDSP) schon, hält er die DigiAMP+ allein. Dann muss "default" weiter in den Loopback
+# zeigen, sonst bekommen AirPlay, Spotify und Music Assistant "Device or resource busy" und bleiben stumm.
+if [ "${EQ:-0}" != "1" ] && systemctl is-enabled --quiet camilladsp 2>/dev/null; then
+  echo "    EQ (CamillaDSP) ist aktiv: /etc/asound.conf bleibt auf der EQ-Variante"
+  cp "$HERE/asound-eq.conf" /etc/asound.conf.eq
+  cp "$HERE/asound-eq.conf" /etc/asound.conf
+else
+  cp "$HERE/asound.conf" /etc/asound.conf
+fi
 cat > /etc/default/squeezelite <<'SQ'
 SL_NAME="Soundlampe"
 SL_SOUNDCARD="default"
